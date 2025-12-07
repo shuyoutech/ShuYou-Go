@@ -8,23 +8,22 @@ import (
 
 type Response struct {
 	Code    int         `json:"code"`
-	Message string      `json:"message"`
+	Message string      `json:"msg,omitempty"`
 	Data    interface{} `json:"data,omitempty"`
 }
 
 // Success 成功响应
 func Success(c *gin.Context, data interface{}) {
 	c.JSON(http.StatusOK, Response{
-		Code:    200,
-		Message: "success",
-		Data:    data,
+		Code: 0,
+		Data: data,
 	})
 }
 
 // SuccessWithMessage 带消息的成功响应
 func SuccessWithMessage(c *gin.Context, message string, data interface{}) {
 	c.JSON(http.StatusOK, Response{
-		Code:    200,
+		Code:    0,
 		Message: message,
 		Data:    data,
 	})

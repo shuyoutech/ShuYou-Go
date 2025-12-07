@@ -7,7 +7,8 @@ import (
 )
 
 var (
-	userHandler = handler.NewUserHandler()
+	userHandler  = handler.NewUserHandler()
+	imageHandler = handler.NewImageHandler()
 )
 
 // RegisterPublicRoutes 注册公开路由
@@ -17,6 +18,13 @@ func RegisterPublicRoutes(rg *gin.RouterGroup) {
 	{
 		user.POST("/register", userHandler.Register)
 		user.POST("/login", userHandler.Login)
+	}
+
+	// 图片处理相关路由
+	image := rg.Group("/image")
+	{
+		// 调整图片尺寸，直接返回处理后的图片
+		image.POST("/resize", imageHandler.Resize)
 	}
 }
 

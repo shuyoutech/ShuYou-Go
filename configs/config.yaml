@@ -21,6 +21,13 @@ database:
   max_open_conns: 100
   conn_max_lifetime: 3600
 
+redis:
+  host: "127.0.0.1"
+  port: 6379
+  password: ""  # 如果 Redis 没有密码，留空
+  db: 0  # 数据库编号，默认 0
+  pool_size: 10  # 连接池大小
+
 jwt:
   secret: "your-secret-key-change-in-production"
   expire_time: 24  # 小时

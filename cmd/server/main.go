@@ -41,6 +41,18 @@ func main() {
 	}
 	logger.Info("数据库连接成功")
 
+	// 初始化 Redis
+	_, err = utils.InitRedis(cfg.Redis)
+	if err != nil {
+		logger.Fatal("初始化 Redis 失败", zap.Error(err))
+	}
+	logger.Info("Redis 连接成功")
+	defer func() {
+		if err := utils.CloseRedis(); err != nil {
+			logger.Error("关闭 Redis 连接失败", zap.Error(err))
+		}
+	}()
+
 	// 初始化路由
 	router := api.NewRouter(cfg)
 
@@ -80,6 +92,11 @@ func main() {
 	sqlDB, err := db.DB()
 	if err == nil {
 		_ = sqlDB.Close()
+	}
+
+	// 关闭 Redis 连接
+	if err := utils.CloseRedis(); err != nil {
+		logger.Error("关闭 Redis 连接失败", zap.Error(err))
 	}
 
 	logger.Info("服务器已关闭")

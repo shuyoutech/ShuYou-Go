@@ -1,0 +1,35 @@
+server:
+  addr: ":8080"
+  mode: "release"
+  read_timeout: 600
+  write_timeout: 600
+
+database:
+  driver: "mysql"
+  host: "127.0.0.1"
+  port: 3306
+  user: "root"
+  password: "password"
+  dbname: "shuyou_db"
+  charset: "utf8mb4"
+  max_idle_conns: 10
+  max_open_conns: 100
+  conn_max_lifetime: 3600
+
+jwt:
+  secret: "your-secret-key-change-in-production"
+  expire_time: 24  # 小时
+
+log:
+  level: "info"  # debug, info, warn, error
+  file_path: "./logs/app.log"
+  max_size: 100  # MB
+  max_backups: 10
+  max_age: 30  # 天
+  compress: true
+
+app:
+  name: "ShuYou-Go"
+  version: "1.0.0"
+  env: "development"
+

@@ -1,5 +1,10 @@
+app:
+  name: "ShuYou-Go"
+  version: "1.0.0"
+  env: "prod"
+
 server:
-  addr: ":8080"
+  port: 8080
   mode: "release"
   read_timeout: 600
   write_timeout: 600
@@ -28,8 +33,4 @@ log:
   max_age: 30  # 天
   compress: true
 
-app:
-  name: "ShuYou-Go"
-  version: "1.0.0"
-  env: "development"
 

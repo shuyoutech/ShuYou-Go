@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -44,7 +46,7 @@ func main() {
 
 	// 创建 HTTP 服务器
 	srv := &http.Server{
-		Addr:           cfg.Server.Addr,
+		Addr:           fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port),
 		Handler:        router,
 		ReadTimeout:    time.Duration(cfg.Server.ReadTimeout) * time.Second,
 		WriteTimeout:   time.Duration(cfg.Server.WriteTimeout) * time.Second,
@@ -53,8 +55,8 @@ func main() {
 
 	// 启动服务器（在 goroutine 中）
 	go func() {
-		logger.Info("服务器启动", zap.String("addr", cfg.Server.Addr))
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		logger.Info("服务器启动", zap.String("addr", fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)))
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Fatal("服务器启动失败", zap.Error(err))
 		}
 	}()
@@ -77,7 +79,7 @@ func main() {
 	// 关闭数据库连接
 	sqlDB, err := db.DB()
 	if err == nil {
-		sqlDB.Close()
+		_ = sqlDB.Close()
 	}
 
 	logger.Info("服务器已关闭")

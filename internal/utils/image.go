@@ -32,9 +32,9 @@ const (
 type ResizeMode string
 
 const (
-	ModeFit     ResizeMode = "fit"     // 保持比例，可能留白
-	ModeFill    ResizeMode = "fill"    // 填充，可能裁剪
-	ModeStretch ResizeMode = "stretch" // 拉伸
+	ModeFit    ResizeMode = "fit"    // 保持比例，可能留白
+	ModeFill   ResizeMode = "fill"   // 填充，可能裁剪
+	ModeResize ResizeMode = "resize" // 拉伸
 )
 
 // ImageProcessor 图片处理器
@@ -123,16 +123,23 @@ func (p *ImageProcessor) EncodeImage(img image.Image, format ImageFormat, qualit
 }
 
 // ResizeImage 调整图片尺寸
+// width 和 height 至少有一个要大于 0
+// 如果其中一个为 0，则按另一个维度等比例缩放
 func (p *ImageProcessor) ResizeImage(img image.Image, width, height int, mode ResizeMode) image.Image {
+	// 验证目标尺寸：至少有一个大于 0
+	if width <= 0 && height <= 0 {
+		return img // 如果两个都是 0 或负数，返回原图
+	}
 	switch mode {
 	case ModeFit:
+		// Fit 模式：保持比例，适应目标尺寸（可以放大或缩小）
 		return imaging.Fit(img, width, height, imaging.Lanczos)
 	case ModeFill:
+		// Fill 模式：填充目标尺寸，填充裁剪
 		return imaging.Fill(img, width, height, imaging.Center, imaging.Lanczos)
-	case ModeStretch:
-		return imaging.Resize(img, width, height, imaging.Lanczos)
 	default:
-		return imaging.Fit(img, width, height, imaging.Lanczos)
+		// Resize 模式：拉伸到目标尺寸，不保持比例
+		return imaging.Resize(img, width, height, imaging.Lanczos)
 	}
 }
 

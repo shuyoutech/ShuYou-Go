@@ -43,9 +43,15 @@ func (h *ImageHandler) Resize(c *gin.Context) {
 		return
 	}
 
+	// 验证 width 和 height 至少有一个大于 0
+	if req.Width <= 0 && req.Height <= 0 {
+		response.BadRequest(c, "width 和 height 至少需要指定一个大于 0 的值")
+		return
+	}
+
 	// 设置默认值
 	if req.Mode == "" {
-		req.Mode = "fit"
+		req.Mode = "resize"
 	}
 	if req.Quality == 0 {
 		req.Quality = 90
@@ -73,10 +79,8 @@ func (h *ImageHandler) Resize(c *gin.Context) {
 		resizeMode = utils.ModeFit
 	case "fill":
 		resizeMode = utils.ModeFill
-	case "stretch":
-		resizeMode = utils.ModeStretch
 	default:
-		resizeMode = utils.ModeFit
+		resizeMode = utils.ModeResize
 	}
 
 	// 确定输出格式（使用工具类从扩展名获取，如果 WebP 则转换为 PNG）

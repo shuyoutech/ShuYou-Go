@@ -159,3 +159,10 @@ go mod download
 修改 `configs/config.yaml` 中的 `server.addr` 配置，使用其他端口。
 
 
+
+sudo tar -C /usr/local -xzf go1.25.5.linux-amd64.tar.gz
+cd /usr/local/
+vi ~/.bashrc   
+export PATH=$PATH:/usr/local/go/bin
+source ~/.bashrc
+go version

@@ -4,9 +4,9 @@
 run:
 	@go run cmd/server/main.go
 
-# 构建项目
+# 构建项目 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o bin/shuyou-go cmd/server/main.go
 build:
-	@go build -o bin/server cmd/server/main.go
+	@go build -o bin/shuyou-go cmd/server/main.go
 
 # 运行测试
 test:

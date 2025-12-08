@@ -9,9 +9,11 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
+	"shuyou-go/pkg/logger"
 	"strings"
 
 	"github.com/disintegration/imaging"
+	"go.uber.org/zap"
 	_ "golang.org/x/image/webp"
 )
 
@@ -58,24 +60,18 @@ func (p *ImageProcessor) DecodeImage(reader io.Reader) (image.Image, ImageFormat
 
 	// 检测格式
 	detectedFormat := DetectImageFormat(data)
-	if detectedFormat == FormatWebP {
-		// WebP 格式需要使用标准库解码
-		img, format, err := image.Decode(bytes.NewReader(data))
-		if err != nil {
-			return nil, "", fmt.Errorf("WebP 图片解码失败: %w", err)
-		}
-		return img, ImageFormat(format), nil
-	}
-
 	// 优先使用标准库解码（PNG、JPEG、GIF）
 	img, format, err := image.Decode(bytes.NewReader(data))
 	if err == nil {
 		return img, ImageFormat(format), nil
+	} else {
+		logger.Error("image Decode", zap.Error(err))
 	}
 
 	// 如果标准库失败，尝试使用 imaging 库（支持 BMP 等）
 	img, err = imaging.Decode(bytes.NewReader(data))
 	if err != nil {
+		logger.Error("imaging Decode", zap.Error(err))
 		return nil, "", fmt.Errorf("图片解码失败: %w，检测到的格式: %s", err, detectedFormat)
 	}
 

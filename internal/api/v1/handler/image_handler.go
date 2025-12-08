@@ -1,34 +1,45 @@
 package handler
 
 import (
-	"bytes"
 	"encoding/base64"
 	"fmt"
-	"image"
 	"path/filepath"
 	"strings"
 
 	"shuyou-go/internal/api/v1/dto"
+	"shuyou-go/internal/utils"
 	"shuyou-go/pkg/response"
 
-	"github.com/disintegration/imaging"
 	"github.com/gin-gonic/gin"
 )
 
 // ImageHandler 图片处理器
-type ImageHandler struct{}
+type ImageHandler struct {
+	processor *utils.ImageProcessor
+}
 
 // NewImageHandler 创建图片处理器
 func NewImageHandler() *ImageHandler {
-	return &ImageHandler{}
+	return &ImageHandler{
+		processor: utils.NewImageProcessor(),
+	}
 }
 
 // Resize 调整图片尺寸
 func (h *ImageHandler) Resize(c *gin.Context) {
-	// 解析请求参数
+	// 解析请求参数（包括文件和其他 form 字段）
 	var req dto.ImageResizeRequest
+	// 使用 ShouldBind 绑定 form 数据（multipart/form-data）
+	// 这会同时处理文件和其他 form 字段
 	if err := c.ShouldBind(&req); err != nil {
-		response.BadRequest(c, fmt.Sprintf("参数错误: %v", err))
+		response.BadRequest(c, fmt.Sprintf("参数错误: %v。请确保提供了 width、height 参数和 image 文件", err))
+		return
+	}
+
+	// 获取上传的文件
+	file, err := c.FormFile("image")
+	if err != nil {
+		response.BadRequest(c, fmt.Sprintf("请上传图片文件: %v", err))
 		return
 	}
 
@@ -40,24 +51,9 @@ func (h *ImageHandler) Resize(c *gin.Context) {
 		req.Quality = 90
 	}
 
-	// 获取上传的文件
-	file, err := c.FormFile("image")
-	if err != nil {
-		response.BadRequest(c, "请上传图片文件")
-		return
-	}
-
 	// 验证文件类型
 	ext := strings.ToLower(filepath.Ext(file.Filename))
-	allowedExtArr := []string{".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp"}
-	isAllowed := false
-	for _, allowedExt := range allowedExtArr {
-		if ext == allowedExt {
-			isAllowed = true
-			break
-		}
-	}
-	if !isAllowed {
+	if !utils.IsSupportedExtension(ext) {
 		response.BadRequest(c, "不支持的图片格式，支持: jpg, jpeg, png, gif, bmp, webp")
 		return
 	}
@@ -70,81 +66,43 @@ func (h *ImageHandler) Resize(c *gin.Context) {
 	}
 	defer src.Close()
 
-	// 解码图片
-	img, format, err := image.Decode(src)
-	if err != nil {
-		response.BadRequest(c, fmt.Sprintf("图片解码失败: %v", err))
-		return
-	}
-
-	// 根据模式调整尺寸
-	var resizedImg image.Image
+	// 转换模式
+	var resizeMode utils.ResizeMode
 	switch req.Mode {
 	case "fit":
-		resizedImg = imaging.Fit(img, req.Width, req.Height, imaging.Lanczos)
+		resizeMode = utils.ModeFit
 	case "fill":
-		resizedImg = imaging.Fill(img, req.Width, req.Height, imaging.Center, imaging.Lanczos)
+		resizeMode = utils.ModeFill
 	case "stretch":
-		resizedImg = imaging.Resize(img, req.Width, req.Height, imaging.Lanczos)
+		resizeMode = utils.ModeStretch
 	default:
-		resizedImg = imaging.Fit(img, req.Width, req.Height, imaging.Lanczos)
+		resizeMode = utils.ModeFit
 	}
 
-	// 编码图片
-	var encodedData []byte
-	var finalFormat string
-	if format == "jpeg" || format == "jpg" {
-		encodedData, err = encodeJPEG(resizedImg, req.Quality)
-		finalFormat = "jpeg"
-	} else {
-		encodedData, err = encodeImage(resizedImg, format)
-		finalFormat = format
+	// 确定输出格式（使用工具类从扩展名获取，如果 WebP 则转换为 PNG）
+	outputFormat := utils.FormatFromExtension(ext)
+	if outputFormat == utils.FormatWebP {
+		outputFormat = utils.FormatPNG // WebP 编码不支持，转换为 PNG
 	}
+
+	// 使用工具类处理图片（解码、调整尺寸、编码）
+	encodedData, finalFormat, err := h.processor.ProcessImage(src, req.Width, req.Height, resizeMode, outputFormat, req.Quality)
 	if err != nil {
-		response.InternalServerError(c, fmt.Sprintf("图片编码失败: %v", err))
+		response.BadRequest(c, fmt.Sprintf("图片处理失败: %v", err))
 		return
 	}
+
+	// 将图片数据转换为 base64 并构建 data URI
+	base64Data := base64.StdEncoding.EncodeToString(encodedData)
+	mimeType := utils.GetMIMEType(finalFormat)
+	dataURI := fmt.Sprintf("data:%s;base64,%s", mimeType, base64Data)
 
 	// 构建响应
 	resp := dto.ImageResizeResponse{
-		Size:   int64(len(encodedData)),
-		Format: finalFormat,
+		Size:      int64(len(encodedData)),
+		Format:    string(finalFormat),
+		ImageData: dataURI,
 	}
-	// 将图片数据转换为 base64
-	resp.ImageData = base64.StdEncoding.EncodeToString(encodedData)
 
 	response.Success(c, resp)
-}
-
-// encodeJPEG 编码 JPEG 图片
-func encodeJPEG(img image.Image, quality int) ([]byte, error) {
-	var buf bytes.Buffer
-	err := imaging.Encode(&buf, img, imaging.JPEG, imaging.JPEGQuality(quality))
-	if err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
-}
-
-// encodeImage 编码其他格式图片
-func encodeImage(img image.Image, format string) ([]byte, error) {
-	var buf bytes.Buffer
-	var err error
-
-	switch format {
-	case "png":
-		err = imaging.Encode(&buf, img, imaging.PNG)
-	case "gif":
-		err = imaging.Encode(&buf, img, imaging.GIF)
-	case "bmp":
-		err = imaging.Encode(&buf, img, imaging.BMP)
-	default:
-		// 默认使用 PNG
-		err = imaging.Encode(&buf, img, imaging.PNG)
-	}
-
-	if err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
 }
